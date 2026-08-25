@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agua Mar Azul — Administración</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#17324d;background:#f4f8fb}
+*{box-sizing:border-box}body{margin:0}header{background:#087bb5;color:#fff;padding:18px 24px}
+header h1{margin:0 0 4px;font-size:24px}header small{opacity:.9}
+nav{position:relative;z-index:30;display:flex;gap:8px;flex-wrap:wrap;background:#fff;padding:12px 18px;position:sticky;top:0;z-index:5;box-shadow:0 1px 6px #0002}
+button{border:0;border-radius:8px;padding:10px 13px;background:#087bb5;color:#fff;cursor:pointer}
+button.secondary{background:#e7eef3;color:#17324d}button.danger{background:#b42318}
+main{position:relative;z-index:10;max-width:1250px;margin:auto;padding:20px}.hidden{display:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 10px #0001}.kpi{font-size:28px;font-weight:700}.muted{color:#6b7c8f}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar input{max-width:340px}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:9px;border-bottom:1px solid #e5edf3;text-align:left;font-size:13px;vertical-align:top}
+input,select,textarea{width:100%;padding:9px;border:1px solid #cbd8e2;border-radius:7px;background:#fff}label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.actions{display:flex;gap:7px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;padding:18px;z-index:20}
+.modal.open{display:flex}.modalbox{background:#fff;border-radius:14px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.status{padding:10px;border-radius:8px;background:#eaf6ed;margin-bottom:12px}.error{background:#fdecec;color:#8a1c1c}
+.badge{display:inline-block;padding:4px 7px;border-radius:12px;background:#eef3f6;font-size:12px}.map{white-space:nowrap}
+
+.signature-box{border:1px solid #cbd8e2;border-radius:10px;background:#fff;padding:8px}.signature-box canvas{width:100%;height:180px;display:block;touch-action:none;border:1px dashed #9fb2c2;border-radius:8px;background:#fff}.filebox{padding:10px;border:1px solid #cbd8e2;border-radius:8px;background:#f8fbfd}.preview{max-width:100%;max-height:180px;border-radius:8px;margin-top:8px;display:block}.sharebtn{background:#168c3b}
+</style>
+</head>
+<body>
+<header><h1>AGUA MAR AZUL</h1><small>Administración — clientes, stock, precios, abonos, rutas, remitos, pagos y configuración</small></header>
+<nav>
+<button type="button" onclick="show('panel')">Panel</button><button type="button" onclick="show('clientes')">Clientes</button>
+<button type="button" onclick="show('productos')">Productos / Stock</button><button type="button" onclick="show('precios')">Precios</button>
+<button type="button" onclick="show('abonos')">Abonos</button><button type="button" onclick="show('rutas')">Camiones / Rutas</button>
+<button type="button" onclick="show('remitos')">Remitos</button><button type="button" onclick="show('pagos')">Pagos / Cheques</button><button type="button" onclick="show('config')">Empresa / ARCA / Banco</button><button type="button" class="secondary" onclick="resetAccess()">Cambiar PIN</button>
+</nav>
+
+<div id="loginOverlay" style="position:fixed;inset:0;background:#087bb5;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px">
+  <div style="background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;box-shadow:0 10px 40px #0004">
+    <h2 style="margin-top:0">AGUA MAR AZUL</h2>
+    <p>Acceso a Administración</p>
+    <label style="display:block;font-weight:bold;margin-bottom:6px">PIN</label>
+    <input id="loginPin" type="password" inputmode="numeric" placeholder="Ingresá el PIN" style="width:100%;padding:12px;border:1px solid #cbd8e2;border-radius:8px;box-sizing:border-box">
+    <button type="button" id="loginBtn" style="margin-top:12px;width:100%">Entrar</button>
+    <div id="loginError" style="color:#b42318;margin-top:10px"></div>
+  </div>
+</div>
+<main>
+<div id="msg" class="status hidden"></div>
+
+<section id="panel"><h2>Panel del día</h2><div class="grid">
+<div class="card"><div class="muted">Clientes</div><div id="kClients" class="kpi">—</div></div>
+<div class="card"><div class="muted">Productos</div><div id="kProducts" class="kpi">—</div></div>
+<div class="card"><div class="muted">Camiones</div><div id="kTrucks" class="kpi">—</div></div>
+<div class="card"><div class="muted">Rutas</div><div id="kRoutes" class="kpi">—</div></div>
+<div class="card"><div class="muted">Remitos</div><div id="kRemitos" class="kpi">—</div></div>
+</div><p class="muted">La empleada modifica directamente la información online. No hay aprobación por cada cambio.</p></section>
+
+<section id="clientes" class="hidden"><h2>Clientes</h2><div class="toolbar">
+<input id="findClient" placeholder="Buscar cliente, dirección o teléfono" oninput="renderClients()"><button type="button" onclick="openClient()">+ Nuevo cliente</button><button type="button" class="secondary" onclick="loadClients()">Actualizar</button>
+</div><div id="clientsTable"></div></section>
+
+<section id="productos" class="hidden"><h2>Productos / Stock</h2><div class="toolbar"><button type="button" onclick="openProduct()">+ Nuevo producto</button><button type="button" class="secondary" onclick="loadProducts()">Actualizar</button></div><div id="productsTable"></div></section>
+
+<section id="precios" class="hidden"><h2>Precios por cliente</h2><div class="toolbar"><button type="button" onclick="openPrice()">+ Nuevo / modificar precio</button><button type="button" class="secondary" onclick="loadPrices()">Actualizar</button></div><div id="pricesTable"></div></section>
+
+<section id="abonos" class="hidden"><h2>Abonos</h2><div class="toolbar"><button type="button" onclick="openSubscription()">+ Nuevo abono</button><button type="button" class="secondary" onclick="loadSubscriptions()">Actualizar</button></div><div id="subsTable"></div></section>
+
+<section id="rutas" class="hidden"><h2>Camiones y rutas</h2><div class="toolbar"><button type="button" class="secondary" onclick="loadRoutes()">Actualizar</button></div><div id="trucksTable"></div><h3>Rutas</h3><div id="routesTable"></div></section>
+
+<section id="remitos" class="hidden"><h2>Remitos</h2><div class="toolbar"><button type="button" onclick="openRemito()">+ Nuevo remito</button><button type="button" class="secondary" onclick="loadRemitos()">Actualizar</button></div><div id="remitosTable"></div></section>
+
+<section id="pagos" class="hidden"><h2>Pagos / Cheques</h2>
+<div class="toolbar"><button type="button" onclick="openSimplePayment()">+ Registrar pago</button><button type="button" onclick="openSimpleCheck()">+ Registrar cheque</button><button type="button" class="secondary" onclick="loadSimplePayments()">Actualizar</button></div>
+<div class="grid"><div class="card"><h3>Pagos registrados</h3><div id="simplePaymentsTable">—</div></div><div class="card"><h3>Cheques recibidos</h3><div id="simpleChecksTable">—</div></div></div></section>
+<section id="config" class="hidden"><h2>Empresa / ARCA / Cuenta bancaria</h2>
+<div class="card"><p class="muted">Los datos quedan guardados en la base online de Agua Mar Azul.</p>
+<div class="formgrid">
+<div><label>Razón social</label><input id="company_name"></div>
+<div><label>CUIT</label><input id="company_cuit"></div>
+<div><label>Domicilio</label><input id="company_address"></div>
+<div><label>Teléfono</label><input id="company_phone"></div>
+<div><label>Email</label><input id="company_email"></div>
+<div><label>Banco</label><input id="bank_name"></div>
+<div><label>Titular de la cuenta</label><input id="bank_holder"></div>
+<div><label>CBU</label><input id="bank_cbu"></div>
+<div><label>Alias</label><input id="bank_alias"></div>
+<div><label>ARCA — ambiente</label><select id="arca_env"><option value="testing">Prueba / homologación</option><option value="production">Producción</option></select></div>
+<div><label>ARCA — punto de venta</label><input id="arca_pv"></div>
+<div><label>ARCA — comprobantes</label><input id="arca_types" value="A, B"></div>
+</div><br><button type="button" onclick="saveSettings()">Guardar configuración</button>
+<p class="muted">La conexión real de facturación ARCA requiere el certificado digital y la asociación del Web Service de la empresa. La pantalla queda preparada para esos datos.</p>
+</div></section>
+</main>
+
+<div id="modal" class="modal"><div class="modalbox"><div id="modalBody"></div></div></div>
+
+<script>
+const API='https://ddgzcbzyqrsvparwloev.supabase.co/functions/v1/admin-api';
+const REMITO_API='https://ddgzcbzyqrsvparwloev.supabase.co/functions/v1/admin-remito';
+let PIN='';localStorage.removeItem('ama_admin_pin');
+let clients=[],products=[],trucks=[],routes=[],prices=[],subs=[];
+
+async function api(action,extra={}){
+  if(!PIN) throw new Error('Debés ingresar al PIN de Administración');
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,pin:PIN,...extra})});
+  const d=await r.json();
+  if(r.status===401){PIN='';localStorage.removeItem('ama_admin_pin');showLogin('PIN incorrecto');throw new Error('PIN incorrecto')}
+  if(!r.ok) throw new Error(d.error||'Error');
+  return d;
+}
+function showLogin(error=''){document.getElementById('loginOverlay').style.display='flex';document.getElementById('loginError').textContent=error;document.getElementById('loginPin').focus()}
+function hideLogin(){document.getElementById('loginOverlay').style.display='none'}
+async function doLogin(){
+  const p=document.getElementById('loginPin').value.trim();
+  if(!p){document.getElementById('loginError').textContent='Ingresá el PIN';return}
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ping',pin:p})});
+    const d=await r.json();
+    if(!r.ok){document.getElementById('loginError').textContent='PIN incorrecto';return}
+    PIN=p;localStorage.setItem('ama_admin_pin',PIN);hideLogin();loadSummary();
+  }catch(e){document.getElementById('loginError').textContent='No se pudo conectar con la Administración'}
+}
+document.getElementById('loginBtn').onclick=doLogin;
+document.getElementById('loginPin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+function msg(t,err=false){const e=document.getElementById('msg');e.textContent=t;e.className='status '+(err?'error':'');e.classList.remove('hidden');setTimeout(()=>e.classList.add('hidden'),3500)}
+function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function maps(address){return address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address):'#'}
+function show(id){document.querySelectorAll('main>section').forEach(x=>x.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');if(id==='panel')loadSummary();if(id==='clientes')loadClients();if(id==='productos')loadProducts();if(id==='precios')loadPrices();if(id==='abonos')loadSubscriptions();if(id==='rutas')loadRoutes();if(id==='remitos')loadRemitos();if(id==='pagos')loadSimplePayments();if(id==='config')loadSettings()}
+
+async function loadSummary(){try{const x=await api('summary');kClients.textContent=x.clients;kProducts.textContent=x.products;kTrucks.textContent=x.trucks;kRoutes.textContent=x.routes;kRemitos.textContent=x.remitos}catch(e){msg(e.message,true)}}
+async function loadClients(){try{clients=await api('clients');renderClients()}catch(e){msg(e.message,true)}}
+function renderClients(){const q=(findClient.value||'').toLowerCase();const a=clients.filter(x=>[x.name,x.business_name,x.address,x.phone,x.city].some(v=>String(v||'').toLowerCase().includes(q)));clientsTable.innerHTML='<div style="overflow:auto"><table><tr><th>Cliente</th><th>Dirección</th><th>Pago</th><th>Factura</th><th>Día</th><th>Maps</th><th></th></tr>'+a.map(x=>`<tr><td><b>${esc(x.name)}</b><br>${esc(x.business_name)}</td><td>${esc(x.address)}<br>${esc(x.city)}</td><td>${esc(x.payment_condition)}</td><td>${esc(x.invoice_type)}</td><td>${esc(x.route_day)}</td><td class="map"><a target="_blank" href="${maps(x.address+', '+(x.city||'Rosario'))}">📍 Abrir Maps</a></td><td><button type="button" data-action="client-remito" data-id="${x.id}">Remito</button> <button type="button" data-action="client-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>'}
+function openClient(id){const x=clients.find(a=>a.id===id)||{active:true,city:'Rosario',province:'Santa Fe',invoice_type:'X',payment_condition:'Cuenta corriente'};modal(`<h2>${id?'Editar':'Nuevo'} cliente</h2><div class="formgrid">${field('c_name','Nombre',x.name)}${field('c_business','Razón social',x.business_name)}${field('c_cuit','CUIT',x.cuit)}${field('c_address','Dirección',x.address)}${field('c_city','Localidad',x.city)}${field('c_phone','Teléfono',x.phone)}${field('c_email','Email',x.email)}${field('c_day','Día de ruta',x.route_day)}${field('c_zone','Zona',x.zone)}${field('c_price','Lista de precios',x.price_list)}<div><label>Condición de pago</label><select id="c_payment"><option>Cuenta corriente</option><option>Contado</option><option>Transferencia</option><option>Cheque</option><option>Efectivo</option></select></div><div><label>Factura</label><select id="c_invoice"><option>A</option><option>B</option><option>X</option></select></div></div><br>${field('c_notes','Observaciones',x.notes)}<br><div class="actions"><button type="button" onclick="saveClient('${x.id||''}')">Guardar</button><button type="button" class="secondary" onclick="closeModal()">Cancelar</button></div>`);setTimeout(()=>{document.getElementById('c_payment').value=x.payment_condition||'Cuenta corriente';document.getElementById('c_invoice').value=x.invoice_type||'X'},0)}
+async function saveClient(id){try{const x={id,name:document.getElementById('c_name').value,business_name:document.getElementById('c_business').value,cuit:document.getElementById('c_cuit').value,address:document.getElementById('c_address').value,city:document.getElementById('c_city').value,phone:document.getElementById('c_phone').value,email:document.getElementById('c_email').value,route_day:document.getElementById('c_day').value,zone:document.getElementById('c_zone').value,price_list:document.getElementById('c_price').value,payment_condition:document.getElementById('c_payment').value,invoice_type:document.getElementById('c_invoice').value,notes:document.getElementById('c_notes').value,active:true};await api(id?'update_client':'create_client',{client:x});closeModal();msg('Cliente guardado');loadClients()}catch(e){msg(e.message,true)}}
+
+async function loadProducts(){try{products=await api('products');productsTable.innerHTML='<div style="overflow:auto"><table><tr><th>Producto</th><th>Unidad</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th></th></tr>'+products.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.unit)}</td><td>$ ${Number(x.sale_price||0).toLocaleString('es-AR')}</td><td>${esc(x.stock)}</td><td>${esc(x.minimum_stock)}</td><td><button type="button" data-action="product-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>'}catch(e){msg(e.message,true)}}
+function openProduct(id){const x=products.find(a=>a.id===id)||{active:true};modal(`<h2>${id?'Editar':'Nuevo'} producto</h2><div class="formgrid">${field('p_name','Nombre',x.name)}${field('p_unit','Unidad',x.unit||'unidad')}${field('p_price','Precio',x.sale_price||0,'number')}${field('p_stock','Stock',x.stock||0,'number')}${field('p_min','Stock mínimo',x.minimum_stock||0,'number')}</div><br><button type="button" onclick="saveProduct('${x.id||''}')">Guardar</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`)}
+async function saveProduct(id){try{const x={id,name:document.getElementById('p_name').value,unit:document.getElementById('p_unit').value,sale_price:document.getElementById('p_price').value,stock:document.getElementById('p_stock').value,minimum_stock:document.getElementById('p_min').value,active:true};await api(id?'update_product':'create_product',{product:x});closeModal();msg('Producto guardado');loadProducts()}catch(e){msg(e.message,true)}}
+
+async function loadPrices(){try{if(!clients.length)clients=await api('clients');if(!products.length)products=await api('products');prices=await api('client_prices');pricesTable.innerHTML='<div style="overflow:auto"><table><tr><th>Cliente</th><th>Producto</th><th>Precio</th><th></th></tr>'+prices.map(x=>`<tr><td>${esc(x.clients?.name)}</td><td>${esc(x.products?.name)}</td><td>$ ${Number(x.price||0).toLocaleString('es-AR')}</td><td><button type="button" data-action="price-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>'}catch(e){msg(e.message,true)}}
+function openPrice(id){const x=prices.find(a=>a.id===id)||{};modal(`<h2>Precio por cliente</h2><div class="formgrid"><div><label>Cliente</label><select id="pr_client">${clients.map(c=>`<option value="${c.id}" ${c.id===x.client_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div><div><label>Producto</label><select id="pr_product">${products.map(p=>`<option value="${p.id}" ${p.id===x.product_id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>${field('pr_price','Precio',x.price||0,'number')}</div><br><button type="button" onclick="savePrice('${x.id||''}')">Guardar</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`)}
+async function savePrice(id){try{await api('upsert_client_price',{item:{id,client_id:document.getElementById('pr_client').value,product_id:document.getElementById('pr_product').value,price:document.getElementById('pr_price').value}});closeModal();msg('Precio guardado');loadPrices()}catch(e){msg(e.message,true)}}
+
+async function loadSubscriptions(){try{if(!clients.length)clients=await api('clients');if(!products.length)products=await api('products');subs=await api('subscriptions');subsTable.innerHTML='<div style="overflow:auto"><table><tr><th>Cliente</th><th>Producto</th><th>Cantidad</th><th>Incluye</th><th>Mensual</th><th>Extra</th><th>Activo</th><th></th></tr>'+subs.map(x=>`<tr><td>${esc(x.clients?.name)}</td><td>${esc(x.products?.name)}</td><td>${x.subscription_qty}</td><td>${x.included_qty_per_subscription}</td><td>$ ${Number(x.monthly_price_per_subscription||0).toLocaleString('es-AR')}</td><td>$ ${Number(x.extra_unit_price||0).toLocaleString('es-AR')}</td><td>${x.active?'Sí':'No'}</td><td><button type="button" data-action="subscription-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>'}catch(e){msg(e.message,true)}}
+function openSubscription(id){const x=subs.find(a=>a.id===id)||{active:true,start_date:new Date().toISOString().slice(0,10),subscription_qty:1};modal(`<h2>${id?'Editar':'Nuevo'} abono</h2><div class="formgrid"><div><label>Cliente</label><select id="s_client">${clients.map(c=>`<option value="${c.id}" ${c.id===x.client_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div><div><label>Producto</label><select id="s_product">${products.map(p=>`<option value="${p.id}" ${p.id===x.product_id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>${field('s_qty','Cantidad de abonos',x.subscription_qty||1,'number')}${field('s_inc','Incluye por abono',x.included_qty_per_subscription||0,'number')}${field('s_month','Precio mensual',x.monthly_price_per_subscription||0,'number')}${field('s_extra','Precio excedente',x.extra_unit_price||0,'number')}${field('s_start','Inicio',x.start_date||'','date')}</div><br><button type="button" onclick="saveSubscription('${x.id||''}')">Guardar</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`)}
+async function saveSubscription(id){try{await api('upsert_subscription',{item:{id,client_id:document.getElementById('s_client').value,product_id:document.getElementById('s_product').value,subscription_qty:document.getElementById('s_qty').value,included_qty_per_subscription:document.getElementById('s_inc').value,monthly_price_per_subscription:document.getElementById('s_month').value,extra_unit_price:document.getElementById('s_extra').value,start_date:document.getElementById('s_start').value,active:true}});closeModal();msg('Abono guardado');loadSubscriptions()}catch(e){msg(e.message,true)}}
+
+async function loadRoutes(){try{trucks=await api('trucks');routes=await api('routes');trucksTable.innerHTML='<div style="overflow:auto"><table><tr><th>Código</th><th>Camión</th><th>Chofer</th><th>Activo</th><th></th></tr>'+trucks.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.default_driver_name)}</td><td>${x.active?'Sí':'No'}</td><td><button type="button" data-action="truck-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>';routesTable.innerHTML='<div style="overflow:auto"><table><tr><th>Ruta</th><th>Día</th><th>Camión</th><th>Activa</th><th></th></tr>'+routes.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.day_of_week)}</td><td>${esc(x.trucks?.name)}</td><td>${x.active?'Sí':'No'}</td><td><button type="button" data-action="route-edit" data-id="${x.id}">Editar</button></td></tr>`).join('')+'</table></div>'}catch(e){msg(e.message,true)}}
+function openTruck(id){const x=trucks.find(a=>a.id===id)||{};modal(`<h2>Camión</h2><div class="formgrid">${field('t_code','Código',x.code)}${field('t_name','Nombre',x.name)}${field('t_driver','Chofer',x.default_driver_name)}</div><br><button type="button" onclick="saveTruck('${x.id||''}')">Guardar</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`)}
+async function saveTruck(id){try{await api('update_truck',{truck:{id,code:document.getElementById('t_code').value,name:document.getElementById('t_name').value,default_driver_name:document.getElementById('t_driver').value,active:true}});closeModal();msg('Camión guardado');loadRoutes()}catch(e){msg(e.message,true)}}
+function openRoute(id){const x=routes.find(a=>a.id===id)||{};modal(`<h2>Ruta</h2><div class="formgrid">${field('r_name','Nombre',x.name)}${field('r_day','Día',x.day_of_week)}<div><label>Camión</label><select id="r_truck"><option value="">Sin asignar</option>${trucks.map(t=>`<option value="${t.id}" ${t.id===x.truck_id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div></div><br><button type="button" onclick="saveRoute('${x.id||''}')">Guardar</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`)}
+async function saveRoute(id){try{await api('update_route',{route:{id,name:document.getElementById('r_name').value,day_of_week:document.getElementById('r_day').value,truck_id:document.getElementById('r_truck').value,active:true}});closeModal();msg('Ruta guardada');loadRoutes()}catch(e){msg(e.message,true)}}
+
+async function loadRemitos(){try{const r=await fetch(REMITO_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remitos',pin:PIN})});const a=await r.json();if(!r.ok)throw new Error(a.error||'Error');remitosTable.innerHTML='<div style="overflow:auto"><table><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pago</th><th>Firma</th><th>Estado</th><th>Acción</th></tr>'+a.map(x=>`<tr><td>${esc(x.number)}</td><td>${esc(x.remito_date)}</td><td>${esc(x.clients?.name||'')}</td><td>$ ${Number(x.total||0).toLocaleString('es-AR')}</td><td>${esc(x.payment_method)}</td><td>${esc(x.signature_name||'')}</td><td>${esc(x.status)}</td><td><button type="button" onclick="viewRemito('${x.id||''}')">Ver remito</button></td></tr>`).join('')+'</table></div>' }catch(e){msg(e.message,true)}}
+
+let signatureCanvas, signatureCtx, signatureDrawing=false, proofData='', lastRemito=null;
+function setupSignature(){signatureCanvas=document.getElementById('rmt_signature');if(!signatureCanvas)return;signatureCtx=signatureCanvas.getContext('2d');signatureCtx.lineWidth=2.5;signatureCtx.lineCap='round';signatureCtx.strokeStyle='#17324d';const pos=e=>{const r=signatureCanvas.getBoundingClientRect(),p=e.touches?.[0]||e;return{x:(p.clientX-r.left)*signatureCanvas.width/r.width,y:(p.clientY-r.top)*signatureCanvas.height/r.height}};const start=e=>{e.preventDefault();signatureDrawing=true;const p=pos(e);signatureCtx.beginPath();signatureCtx.moveTo(p.x,p.y)};const move=e=>{if(!signatureDrawing)return;e.preventDefault();const p=pos(e);signatureCtx.lineTo(p.x,p.y);signatureCtx.stroke()};const end=e=>{signatureDrawing=false};signatureCanvas.addEventListener('pointerdown',start);signatureCanvas.addEventListener('pointermove',move);window.addEventListener('pointerup',end);signatureCanvas.addEventListener('touchstart',start,{passive:false});signatureCanvas.addEventListener('touchmove',move,{passive:false})}
+function clearSignature(){if(signatureCtx)signatureCtx.clearRect(0,0,signatureCanvas.width,signatureCanvas.height)}
+function fileToData(input){const f=input.files?.[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{proofData=reader.result;['rmt_proof_preview','rmt_proof_preview2'].forEach(id=>{const e=document.getElementById(id);if(e){e.src=proofData;e.style.display='block'}})};reader.readAsDataURL(f)}
+function handleCheckPhoto(input){
+  const f=input.files?.[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    proofData=r.result;
+    const p=document.getElementById('rmt_check_photo_preview');
+    if(p){p.src=proofData;p.style.display='block';}
+  };
+  r.readAsDataURL(f);
+}
+function updatePaymentFields(){const p=document.getElementById('rmt_payment').value;document.getElementById('rmt_transfer_box').style.display=p==='Transferencia'?'block':'none';document.getElementById('rmt_check_box').style.display=p==='Cheque'?'block':'none';const cp=document.getElementById('rmt_check_photo_box');if(cp)cp.style.display=p==='Cheque'?'block':'none';if(p!=='Transferencia'&&p!=='Cheque')proofData=''}
+function buildRemitoHtml(d){return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Remito ${esc(d.number)}</title><style>body{font-family:Arial;margin:30px;color:#17324d}.box{margin-top:18px;padding:14px;border:1px solid #ddd;border-radius:8px}img{max-width:100%;max-height:220px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{padding:9px;border-bottom:1px solid #ddd;text-align:left}</style></head><body><h1>AGUA MAR AZUL</h1><div>Remito N° ${esc(d.number)} — ${esc(d.date)}</div><div class="box"><b>Cliente:</b> ${esc(d.client_name)}<br><b>Dirección:</b> ${esc(d.address)}</div><table><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Total</th></tr><tr><td>${esc(d.product_name)}</td><td>${esc(d.quantity)}</td><td>$ ${Number(d.unit_price).toLocaleString('es-AR')}</td><td>$ ${Number(d.total).toLocaleString('es-AR')}</td></tr></table><div class="box"><b>Pago:</b> ${esc(d.payment)}<br><b>Factura:</b> ${esc(d.invoice_type)}</div><div class="box"><b>Aclaración:</b> ${esc(d.signature_name)}<br><img src="${d.signature_data}"></div>${d.proof_data?`<div class="box"><b>Comprobante / cheque</b><br><img src="${d.proof_data}"></div>`:''}<div class="box">${esc(d.notes||'')}</div></body></html>`}
+async function shareRemitoWhatsapp(){if(!lastRemito)return;const html=buildRemitoHtml(lastRemito),blob=new Blob([html],{type:'text/html'}),file=new File([blob],`Remito_${lastRemito.number}.html`,{type:'text/html'}),text=`Agua Mar Azul - Remito N° ${lastRemito.number}\nCliente: ${lastRemito.client_name}\nTotal: $ ${Number(lastRemito.total).toLocaleString('es-AR')}\nPago: ${lastRemito.payment}\nAclaración: ${lastRemito.signature_name}`;try{if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({title:`Remito ${lastRemito.number} - Agua Mar Azul`,text,files:[file]});return}}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}
+async function viewRemito(id){
+  try{
+    if(!id){ return msg('No se encontró el identificador del remito',true); }
+    const r=await fetch(REMITO_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get_remito',pin:PIN,id})});
+    const d=await r.json(); if(!r.ok)throw new Error(d.error||'No se pudo abrir el remito');
+    const c=d.client||{}, it=(d.items&&d.items[0])||{};
+    const sig=d.signature_url||d.signature_data;
+    const proof=d.transfer_proof_url||d.proof_data;
+    const check=d.check||{};
+    modal(`<h2>Remito N° ${esc(d.number)}</h2>
+      <div class="card"><b>Cliente:</b> ${esc(c.name||'')}<br><b>Dirección:</b> ${esc(c.address||'')}<br><b>Teléfono:</b> ${esc(c.phone||'')}<br><b>Fecha:</b> ${esc(d.remito_date||'')}</div>
+      <div class="card" style="margin-top:10px"><b>Producto:</b> ${esc(it.products?.name||'')}<br><b>Cantidad:</b> ${esc(it.quantity??'')}<br><b>Precio:</b> $ ${Number(it.unit_price||0).toLocaleString('es-AR')}<br><b>Total:</b> $ ${Number(d.total||0).toLocaleString('es-AR')}</div>
+      <div class="card" style="margin-top:10px"><b>Forma de pago:</b> ${esc(d.payment_method||'')}<br><b>Factura:</b> ${esc(d.invoice_type||'')}</div>
+      ${d.payment_method==='Cheque'?`<div class="card" style="margin-top:10px"><b>Cheque</b><br>Banco: ${esc(check.bank||'')}<br>Número: ${esc(check.check_number||'')}<br>Vencimiento: ${esc(check.due_date||'')}<br>${check.image_url?`<img class="preview" src="${check.image_url}">`:''}</div>`:''}
+      <div class="card" style="margin-top:10px"><b>Firma del cliente</b><br>${sig?`<img class="preview" src="${sig}">`: '<span class="muted">Sin firma guardada</span>'}<br><b>Aclaración:</b> ${esc(d.signature_name||'')}</div>
+      ${d.payment_method==='Transferencia'?`<div class="card" style="margin-top:10px"><b>Comprobante de transferencia</b><br>${proof?`<img class="preview" src="${proof}">`: '<span class="muted">Sin comprobante guardado</span>'}</div>`:''}
+      <div class="card" style="margin-top:10px"><b>Observaciones</b><br>${esc(d.notes||'')}</div>
+      <br><button type="button" class="sharebtn" onclick="shareViewedRemito()">Enviar por WhatsApp</button>
+      <button type="button" onclick="window.print()">Imprimir</button>
+      <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>`);
+    window._viewedRemito=d;
+  }catch(e){msg(e.message,true)}
+}
+async function shareViewedRemito(){
+  const d=window._viewedRemito;if(!d)return;
+  const text=`Agua Mar Azul - Remito N° ${d.number}\nCliente: ${d.client?.name||''}\nTotal: $ ${Number(d.total||0).toLocaleString('es-AR')}\nPago: ${d.payment_method||''}\nAclaración: ${d.signature_name||''}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+}
+function openRemito(clientId=''){if(!clients.length){loadClients().then(()=>openRemito(clientId));return}if(!products.length){loadProducts().then(()=>openRemito(clientId));return}modal(`<h2>Nuevo remito</h2><p class="muted">Complete entrega, firma y comprobante.</p><div class="formgrid"><div><label>Cliente</label><select id="rmt_client">${clients.map(c=>`<option value="${c.id}" ${c.id===clientId?'selected':''}>${esc(c.name)} — ${esc(c.address||'')}</option>`).join('')}</select></div><div><label>Producto</label><select id="rmt_product">${products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>${field('rmt_qty','Cantidad',1,'number')}${field('rmt_price','Precio unitario (opcional)','', 'number')}<div><label>Forma de pago</label><select id="rmt_payment" onchange="updatePaymentFields()"><option>Cuenta corriente</option><option>Efectivo</option><option>Transferencia</option><option>Cheque</option></select></div><div><label>Tipo de factura</label><select id="rmt_invoice"><option>A</option><option>B</option><option selected>X</option></select></div></div><div style="margin-top:14px"><label>Firma del cliente</label><div class="signature-box"><canvas id="rmt_signature" width="900" height="360"></canvas><button type="button" class="secondary" onclick="clearSignature()">Borrar firma</button></div>${field('rmt_signature_name','Aclaración de nombre','')}</div><div id="rmt_transfer_box" class="filebox" style="display:none;margin-top:14px"><b>Comprobante de transferencia</b><br><input type="file" accept="image/*" capture="environment" onchange="fileToData(this)"><img id="rmt_proof_preview" class="preview" style="display:none"></div><div id="rmt_check_box" class="filebox" style="display:none;margin-top:14px"><b>Datos del cheque</b><div class="formgrid">${field('rmt_check_bank','Banco','')}${field('rmt_check_number','Número de cheque','')}${field('rmt_check_due','Vencimiento','','date')}</div><br><input type="file" accept="image/*" capture="environment" onchange="fileToData(this)"><img id="rmt_proof_preview2" class="preview" style="display:none"></div><div id="rmt_check_photo_box" style="display:none;margin-top:10px;padding:10px;border:1px solid #cbd8e2;border-radius:8px;background:#f8fbfd">
+<b>Foto del cheque</b><br>
+<input type="file" id="rmt_check_photo" accept="image/*" capture="environment" onchange="handleCheckPhoto(this)">
+<div style="margin-top:6px;font-size:13px;color:#6b7c8f">Podés sacar la foto con la cámara o elegir una foto de la galería.</div>
+<img id="rmt_check_photo_preview" style="display:none;max-width:100%;max-height:180px;margin-top:8px;border-radius:8px">
+</div><div style="margin-top:14px"><label>Observaciones</label><textarea id="rmt_notes" rows="3"></textarea></div><br><button type="button" onclick="saveRemito()">Generar y guardar remito</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`);setTimeout(()=>{setupSignature();syncRemitoPrice()},50)}
+function syncRemitoPrice(){const c=document.getElementById('rmt_client')?.value,p=document.getElementById('rmt_product')?.value,el=document.getElementById('rmt_price');const cp=prices.find(x=>x.client_id===c&&x.product_id===p),prod=products.find(x=>x.id===p);if(el&&!el.value)el.value=cp?.price??prod?.sale_price??0}
+async function saveRemito(){try{if(!signatureCanvas)return msg('Falta la firma',true);const sig=signatureCanvas.toDataURL('image/png'),blank=document.createElement('canvas');blank.width=signatureCanvas.width;blank.height=signatureCanvas.height;if(sig===blank.toDataURL('image/png'))return msg('La firma del cliente es obligatoria',true);const signatureName=document.getElementById('rmt_signature_name').value.trim();if(!signatureName)return msg('La aclaración de nombre es obligatoria',true);const payment=document.getElementById('rmt_payment').value;if((payment==='Transferencia'||payment==='Cheque')&&!proofData)return msg('Falta la foto/comprobante',true);if(payment==='Cheque'&&(!document.getElementById('rmt_check_bank').value.trim()||!document.getElementById('rmt_check_number').value.trim()||!document.getElementById('rmt_check_due').value))return msg('Completá banco, número y vencimiento del cheque',true);const cid=document.getElementById('rmt_client').value,pid=document.getElementById('rmt_product').value,c=clients.find(x=>x.id===cid),p=products.find(x=>x.id===pid),qty=Number(document.getElementById('rmt_qty').value||0),unit=Number(document.getElementById('rmt_price').value||0);const payload={client_id:cid,product_id:pid,quantity:qty,unit_price:unit,payment_method:payment,invoice_type:document.getElementById('rmt_invoice').value,notes:document.getElementById('rmt_notes').value,signature_data:sig,signature_name:signatureName,proof_data:proofData,check_bank:payment==='Cheque'?document.getElementById('rmt_check_bank').value:'',check_number:payment==='Cheque'?document.getElementById('rmt_check_number').value:'',check_due_date:payment==='Cheque'?document.getElementById('rmt_check_due').value:''};const r=await fetch(REMITO_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_remito',pin:PIN,remito:payload})}),d=await r.json();if(!r.ok)throw new Error(d.error||'No se pudo generar');lastRemito={...payload,...d,number:d.number,date:d.remito_date,client_name:c?.name||'',address:c?.address||'',product_name:p?.name||'',total:d.total||qty*unit,unit_price:d.unit_price||unit};closeModal();msg('Remito Nº '+d.number+' guardado correctamente');await loadRemitos();modal(`<h2>Remito N° ${esc(d.number)}</h2><p>Se guardó correctamente.</p><button type="button" class="sharebtn" onclick="shareRemitoWhatsapp()">Enviar remito por WhatsApp</button> <button type="button" onclick="window.print()">Imprimir</button> <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>`)}catch(e){msg(e.message,true)}}
+
+
+async function loadSimplePayments(){
+  const p=document.getElementById('simplePaymentsTable'), c=document.getElementById('simpleChecksTable');
+  p.innerHTML='<span class="muted">Cargando pagos...</span>';
+  c.innerHTML='<span class="muted">Cargando cheques...</span>';
+  try{
+    const r=await fetch('https://ddgzcbzyqrsvparwloev.supabase.co/functions/v1/admin-payments',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'list',pin:PIN})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'No se pudieron cargar pagos y cheques');
+    p.innerHTML=(d.payments||[]).length
+      ? '<div style="overflow:auto"><table><tr><th>Fecha</th><th>Cliente</th><th>Método</th><th>Importe</th><th>Remito</th><th>Acción</th></tr>'+
+        d.payments.map((x,i)=>{window._paymentRows=window._paymentRows||[];window._paymentRows[i]=x;return `<tr><td>${esc(x.payment_date||'')}</td><td>${esc(x.clients?.name||'')}</td><td>${esc(x.method||'')}</td><td>$ ${Number(x.amount||0).toLocaleString('es-AR')}</td><td>${esc(x.remitos?.number||'')}</td><td><button type="button" data-payment-index="${i}" class="payment-view-btn">Ver / WhatsApp</button></td></tr>`}).join('')+
+        '</table></div>'
+      : '<span class="muted">No hay pagos registrados todavía.</span>';
+    c.innerHTML=(d.checks||[]).length
+      ? '<div style="overflow:auto"><table><tr><th>Cliente</th><th>Banco</th><th>N°</th><th>Vence</th><th>Importe</th><th>Estado</th><th>Foto</th><th>Acción</th></tr>'+
+        d.checks.map((x,i)=>{window._checkRows=window._checkRows||[];window._checkRows[i]=x;return `<tr><td>${esc(x.clients?.name||'')}</td><td>${esc(x.bank||'')}</td><td>${esc(x.check_number||'')}</td><td>${esc(x.due_date||'')}</td><td>$ ${Number(x.amount||0).toLocaleString('es-AR')}</td><td><select class="check-status-select" data-check-id="${x.id}"><option ${x.status==='received'?'selected':''} value="received">Recibido</option><option ${x.status==='deposited'?'selected':''} value="deposited">Depositado</option><option ${x.status==='collected'?'selected':''} value="collected">Cobrado</option><option ${x.status==='rejected'?'selected':''} value="rejected">Rechazado</option></select></td><td>${x.image_url?`<button type="button" onclick="showPhoto('${String(x.image_url).replace(/'/g,"&#39;")}')">Ver foto</button>`:'—'}</td><td><button type="button" data-check-index="${i}" class="check-view-btn">Ver / WhatsApp</button></td></tr>`}).join('')+
+        '</table></div>'
+      : '<span class="muted">No hay cheques registrados todavía.</span>';
+  }catch(e){
+    p.innerHTML='<span style="color:#b42318">Error: '+esc(e.message)+'</span>';
+    c.innerHTML='<span style="color:#b42318">Error: '+esc(e.message)+'</span>';
+  }
+}
+
+function openSimplePayment(){
+  if(!clients.length){loadClients().then(openSimplePayment);return}
+  modal(`<h2>Registrar pago</h2><div class="formgrid"><div><label>Cliente</label><select id="sp_client">${clients.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div><div><label>Importe</label><input id="sp_amount" type="number" min="0"></div><div><label>Método</label><select id="sp_method"><option>Efectivo</option><option>Transferencia</option><option>Cheque</option><option>Cuenta corriente</option></select></div><div><label>Fecha</label><input id="sp_date" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div><br><button type="button" onclick="saveSimplePayment()">Guardar pago</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`);
+}
+
+document.addEventListener('click', function(e){
+  const b=e.target.closest('[data-payment-index]');
+  if(!b) return;
+  e.preventDefault();
+  const i=Number(b.getAttribute('data-payment-index'));
+  const x=(window._paymentRows||[])[i];
+  if(!x){ msg('No se pudo abrir el pago',true); return; }
+  viewPayment(x);
+});
+
+document.addEventListener('click',function(e){
+  const b=e.target.closest('.check-view-btn');
+  if(!b)return;
+  e.preventDefault();
+  const x=(window._checkRows||[])[Number(b.getAttribute('data-check-index'))];
+  if(x)viewCheck(x);else msg('No se pudo abrir el cheque',true);
+});
+
+document.addEventListener('change',function(e){
+  const sel=e.target.closest('.check-status-select');
+  if(!sel)return;
+  updateCheckStatus(sel.getAttribute('data-check-id'),sel.value);
+});
+async function updateCheckStatus(id,status){
+  try{
+    const r=await fetch('https://ddgzcbzyqrsvparwloev.supabase.co/rest/v1/checks?id=eq.'+encodeURIComponent(id),{
+      method:'PATCH',
+      headers:{apikey:'sb_publishable_F8hU2rPTHSLj5rxKMCaPoA_2joJFdXL',Authorization:'Bearer sb_publishable_F8hU2rPTHSLj5rxKMCaPoA_2joJFdXL','Content-Type':'application/json','Prefer':'return=minimal'},
+      body:JSON.stringify({status})
+    });
+    if(!r.ok)throw new Error((await r.text())||'No se pudo actualizar');
+    msg('Estado del cheque actualizado');
+  }catch(e){msg('No se pudo actualizar el cheque: '+e.message,true);loadSimplePayments()}
+}
+function viewCheck(x){
+  const cliente=x.clients?.name||'';
+  const total=Number(x.amount||0).toLocaleString('es-AR');
+  const text=`Agua Mar Azul - Cheque recibido\nCliente: ${cliente}\nBanco: ${x.bank||''}\nCheque N°: ${x.check_number||''}\nVencimiento: ${x.due_date||''}\nImporte: $ ${total}\nEstado: ${x.status||''}`;
+  const wa='https://wa.me/?text='+encodeURIComponent(text);
+  modal(`<h2>Cheque recibido</h2>
+  <div class="card"><b>Cliente:</b> ${esc(cliente)}<br>
+  <b>Banco:</b> ${esc(x.bank||'')}<br>
+  <b>Número:</b> ${esc(x.check_number||'')}<br>
+  <b>Fecha:</b> ${esc(x.payment_date||'')}<br>
+  <b>Vencimiento:</b> ${esc(x.due_date||'')}<br>
+  <b>Importe:</b> $ ${esc(total)}<br>
+  <b>Estado:</b> ${esc(x.status||'')}</div>
+  ${x.image_url?`<div class="card" style="margin-top:10px"><b>Foto del cheque</b><br><img src="${x.image_url}" style="max-width:100%;max-height:350px;margin-top:8px;border-radius:8px"></div>`:''}
+  <br><button type="button" onclick='window.location.href=${JSON.stringify(wa)}'>Enviar por WhatsApp</button>
+  <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>`);
+}
+function viewPayment(x){
+  const cliente=x.clients?.name||'';
+  const total=Number(x.amount||0).toLocaleString('es-AR');
+  const text=`Agua Mar Azul - Pago registrado\nCliente: ${cliente}\nFecha: ${x.payment_date||''}\nForma de pago: ${x.method||''}\nImporte: $ ${total}${x.remitos?.number?`\nRemito: ${x.remitos.number}`:''}`;
+  const wa='https://wa.me/?text='+encodeURIComponent(text);
+  modal(`<h2>Pago registrado</h2>
+  <div class="card"><b>Cliente:</b> ${esc(cliente)}<br>
+  <b>Fecha:</b> ${esc(x.payment_date||'')}<br>
+  <b>Forma de pago:</b> ${esc(x.method||'')}<br>
+  <b>Importe:</b> $ ${esc(total)}<br>
+  <b>Remito:</b> ${esc(x.remitos?.number||'')}</div>
+  <br>
+  <button type="button" onclick='window.location.href=${JSON.stringify(wa)}'>Enviar por WhatsApp</button>
+  <button type="button" class="secondary" onclick="closeModal()">Cerrar</button>`);
+}
+
+async function saveSimplePayment(){
+  const client_id=document.getElementById('sp_client')?.value||'';
+  const amount=Number(document.getElementById('sp_amount')?.value||0);
+  const method=document.getElementById('sp_method')?.value||'';
+  const payment_date=document.getElementById('sp_date')?.value||'';
+  if(!client_id){msg('Seleccioná un cliente',true);return}
+  if(!(amount>0)){msg('Ingresá un importe mayor que cero',true);return}
+  const btn=document.querySelector('#modal button[onclick="saveSimplePayment()"]');
+  if(btn){btn.disabled=true;btn.textContent='Guardando...'}
+  try{
+    const r=await fetch('https://ddgzcbzyqrsvparwloev.supabase.co/functions/v1/admin-payments',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'create_payment',pin:PIN,payment:{client_id,amount,method,payment_date}})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'No se pudo guardar el pago');
+    document.getElementById('modalBody').innerHTML='';
+    const overlay=document.getElementById('modal');
+    overlay.classList.remove('open');
+    overlay.style.display='none';
+    document.querySelectorAll('main>section').forEach(x=>x.classList.add('hidden'));
+    document.getElementById('pagos').classList.remove('hidden');
+    msg('Pago guardado correctamente');
+    await loadSimplePayments();
+  }catch(e){
+    if(btn){btn.disabled=false;btn.textContent='Guardar pago'}
+    msg('No se pudo guardar el pago: '+e.message,true);
+  }
+}
+
+function openSimpleCheck(){
+  if(!clients.length){loadClients().then(openSimpleCheck);return}
+  modal(`<h2>Registrar cheque</h2><div class="formgrid"><div><label>Cliente</label><select id="sc_client">${clients.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div><div><label>Banco</label><input id="sc_bank"></div><div><label>Número</label><input id="sc_number"></div><div><label>Importe</label><input id="sc_amount" type="number" min="0"></div><div><label>Fecha</label><input id="sc_date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div><label>Vencimiento</label><input id="sc_due" type="date"></div></div><br><label>Foto del cheque</label><input id="sc_photo" type="file" accept="image/*" capture="environment"><p class="muted">Podés sacar la foto con la cámara o elegirla de la galería.</p><br><button type="button" onclick="saveSimpleCheck()">Guardar cheque</button> <button type="button" class="secondary" onclick="closeModal()">Cancelar</button>`);
+}
+async function saveSimpleCheck(){
+  const client_id=document.getElementById('sc_client')?.value||'';
+  const bank=document.getElementById('sc_bank')?.value.trim()||'';
+  const check_number=document.getElementById('sc_number')?.value.trim()||'';
+  const amount=Number(document.getElementById('sc_amount')?.value||0);
+  const payment_date=document.getElementById('sc_date')?.value||'';
+  const due_date=document.getElementById('sc_due')?.value||'';
+  if(!client_id||!bank||!check_number||!(amount>0)||!due_date){msg('Completá cliente, banco, número, importe y vencimiento',true);return}
+  const btn=document.querySelector('#modal button[onclick="saveSimpleCheck()"]');
+  if(btn){btn.disabled=true;btn.textContent='Guardando...'}
+  try{
+    const r=await fetch('https://ddgzcbzyqrsvparwloev.supabase.co/functions/v1/admin-payments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_check',pin:PIN,check:{client_id,bank,check_number,amount,payment_date,due_date}})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'No se pudo guardar el cheque');
+    closeModal();msg('Cheque guardado correctamente');await loadSimplePayments();
+  }catch(e){if(btn){btn.disabled=false;btn.textContent='Guardar cheque'}msg('No se pudo guardar el cheque: '+e.message,true)}
+}
+async function loadSettings(){try{const x=await api('settings');for(const k of ['company_name','company_cuit','company_address','company_phone','company_email','bank_name','bank_holder','bank_cbu','bank_alias','arca_env','arca_pv','arca_types'])if(x[k]!=null)document.getElementById(k).value=x[k]}catch(e){msg(e.message,true)}}
+async function saveSettings(){try{const s={company_name:document.getElementById('company_name').value,company_cuit:document.getElementById('company_cuit').value,company_address:document.getElementById('company_address').value,company_phone:document.getElementById('company_phone').value,company_email:document.getElementById('company_email').value,bank_name:document.getElementById('bank_name').value,bank_holder:document.getElementById('bank_holder').value,bank_cbu:document.getElementById('bank_cbu').value,bank_alias:document.getElementById('bank_alias').value,arca_env:document.getElementById('arca_env').value,arca_pv:document.getElementById('arca_pv').value,arca_types:document.getElementById('arca_types').value};await api('settings',{save:true,settings:s});msg('Configuración guardada')}catch(e){msg(e.message,true)}}
+
+function resetAccess(){localStorage.removeItem('ama_admin_pin');PIN='';msg('Acceso reiniciado. La próxima consulta pedirá el PIN.');}
+function field(id,label,value='',type='text'){return `<div><label>${label}</label><input id="${id}" type="${type}" value="${esc(value)}"></div>`}
+function modal(body){document.getElementById('modalBody').innerHTML=body;document.getElementById('modal').classList.add('open')}function closeModal(){document.getElementById('modal').classList.remove('open')}
+
+document.addEventListener('click', function(e){
+  const b=e.target.closest('button[data-action]');
+  if(!b) return;
+  const a=b.dataset.action, id=b.dataset.id||'';
+  try{
+    if(a==='client-edit') openClient(id);
+    else if(a==='client-remito') openRemito(id);
+    else if(a==='product-edit') openProduct(id);
+    else if(a==='price-edit') openPrice(id);
+    else if(a==='subscription-edit') openSubscription(id);
+    else if(a==='truck-edit') openTruck(id);
+    else if(a==='route-edit') openRoute(id);
+  }catch(err){msg(err.message||String(err),true)}
+});
+showLogin();
+</script>
+</body>
+</html>
